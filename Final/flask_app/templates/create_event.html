@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Create Event - When2Meet{% endblock %}
+
+{% block content %}
+<div class="create-event-container">
+    <h1>Create a New Event</h1>
+    
+    <form id="create-event-form" class="event-form">
+        <div class="form-group">
+            <label for="event-name">Event Name *</label>
+            <input type="text" id="event-name" title="Enter a descriptive name for your event" required placeholder="e.g., Team Meeting Scheduler">
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="start-date">Start Date *</label>
+                <input type="date" id="start-date" title="Select the first date of your event" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="end-date">End Date *</label>
+                <input type="date" id="end-date" title="Select the last date of your event" required>
+            </div>
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="start-time">Start Time *</label>
+                <input type="time" id="start-time" title="Select the earliest time slot" required value="09:00">
+            </div>
+            
+            <div class="form-group">
+                <label for="end-time">End Time *</label>
+                <input type="time" id="end-time" title="Select the latest time slot" required value="17:00">
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="invitees">Invitee Emails (comma-separated)</label>
+            <textarea id="invitees" title="Enter email addresses separated by commas" rows="4" placeholder="user1@email.com, user2@email.com, user3@email.com"></textarea>
+            <small>Enter the email addresses of registered users you want to invite</small>
+        </div>
+        
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Create Event</button>
+            <a href="/dashboard" class="btn btn-secondary">Cancel</a>
+        </div>
+        
+        <div id="form-message" class="message"></div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Set minimum date to today
+document.addEventListener('DOMContentLoaded', function() {
+    // Get today's date
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${year}-${month}-${day}`;
+    
+    console.log('Today (local timezone):', todayStr);
+    
+    const startDateInput = document.getElementById('start-date');
+    const endDateInput = document.getElementById('end-date');
+    
+    startDateInput.min = todayStr;
+    endDateInput.min = todayStr;
+    
+    // Set default to today
+    startDateInput.value = todayStr;
+    endDateInput.value = todayStr;
+    
+    // Update end date minimum when start date changes
+    startDateInput.addEventListener('change', function() {
+        endDateInput.min = this.value;
+        // If end date is before new start date, update it
+        if (endDateInput.value < this.value) {
+            endDateInput.value = this.value;
+        }
+    });
+});
+
+document.getElementById('create-event-form').addEventListener('submit', async function(event) {
+    event.preventDefault();
+    
+    const eventName = document.getElementById('event-name').value;
+    const startDate = document.getElementById('start-date').value;
+    const endDate = document.getElementById('end-date').value;
+    const startTime = document.getElementById('start-time').value;
+    const endTime = document.getElementById('end-time').value;
+    const invitees = document.getElementById('invitees').value;
+    const messageEl = document.getElementById('form-message');
+    
+    // Validate dates
+    if (new Date(endDate) < new Date(startDate)) {
+        messageEl.textContent = 'End date must be on or after start date.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    // Validate times
+    if (endTime <= startTime) {
+        messageEl.textContent = 'End time must be after start time.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    try {
+        const response = await fetch('/process_create_event', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                event_name: eventName,
+                start_date: startDate,
+                end_date: endDate,
+                start_time: startTime,
+                end_time: endTime,
+                invitees: invitees
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Redirect to the newly created event
+            window.location.href = '/event/' + data.event_id;
+        } else {
+            messageEl.textContent = data.message || 'Failed to create event. Please try again.';
+            messageEl.className = 'message error';
+        }
+    } catch (error) {
+        messageEl.textContent = 'An error occurred. Please try again.';
+        messageEl.className = 'message error';
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+
+{% block title %}{{ event.event_name }} - When2Meet{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="event-page-container">
+    <div class="event-header">
+        <h1>{{ event.event_name }}</h1>
+        <p class="event-date-range">
+            {{ event.start_date.strftime('%B %d, %Y') }} - {{ event.end_date.strftime('%B %d, %Y') }}
+        </p>
+        <p class="event-creator">Created by: {{ event.creator_email }}</p>
+    </div>
+    
+    <div class="event-content">
+        <div class="best-time-section">
+            <h2>Best Time to Meet</h2>
+            <div id="best-time-display">
+                {% if best_time and best_time.available_count > 0 %}
+                    <div class="best-time-card">
+                        <p class="best-time-date">{{ best_time.date.strftime('%A, %B %d, %Y') }}</p>
+                        <p class="best-time-slot">
+                            {{ best_time.start_time.strftime('%I:%M %p') }} - {{ best_time.end_time.strftime('%I:%M %p') }}
+                        </p>
+                        <p class="best-time-count">{{ best_time.available_count }} participant(s) available</p>
+                    </div>
+                {% else %}
+                    <p class="no-availability">No availability submitted yet</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="availability-controls">
+            <label for="mode-selector">Your Availability Mode:</label>
+            <select id="mode-selector" class="mode-selector">
+                <option value="available">Available</option>
+                <option value="maybe">Maybe</option>
+                <option value="unavailable">Unavailable</option>
+            </select>
+            <div class="legend">
+                <div class="legend-item">
+                    <span class="legend-color available"></span> Available
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color maybe"></span> Maybe
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color unavailable"></span> Unavailable
+                </div>
+            </div>
+        </div>
+        
+        <div class="grid-container">
+            <table class="availability-grid" id="availability-grid">
+                <thead>
+                    <tr>
+                        <th class="time-header">Time</th>
+                        {% for date in time_slots.dates %}
+                        <th class="date-header">
+                            {{ date.strftime('%a') }}<br>
+                            {{ date.strftime('%m/%d') }}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for time_slot in time_slots.times %}
+                    <tr>
+                        <td class="time-label">{{ time_slot.display }}</td>
+                        {% for date in time_slots.dates %}
+                        <td class="grid-cell" 
+                            data-date="{{ date.strftime('%Y-%m-%d') }}"
+                            data-start-time="{{ time_slot.start }}"
+                            data-end-time="{{ time_slot.end }}"
+                            data-user-status="unavailable">
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Event data from server
+const EVENT_ID = parseInt('{{ event.event_id }}');
+const USER_EMAIL = "{{ user }}";
+let currentMode = 'available';
+let isDragging = false;
+let dragStartCell = null;
+
+// Store availability data
+let userAvailability = {};
+let allAvailability = {};
+
+// Parse initial data
+const initialUserAvailability = JSON.parse('{{ user_availability | tojson | safe }}');
+const initialAllAvailability = JSON.parse('{{ all_availability | tojson | safe }}');
+
+// Helper function to normalize time format
+function normalizeTime(timeStr) {
+    // If time is like "09:00:00", convert to "09:00"
+    // If time is already "09:00", keep it
+    return timeStr.substring(0, 5);
+}
+
+// Initialize availability maps
+console.log('=== INITIALIZING AVAILABILITY ===');
+console.log('User availability data:', initialUserAvailability);
+console.log('All availability data:', initialAllAvailability);
+
+initialUserAvailability.forEach(item => {
+    const normalizedTime = normalizeTime(item.start_time);
+    const key = `${item.date}_${normalizedTime}:00`;
+    console.log(`Storing user availability: ${key} = ${item.status}`);
+    userAvailability[key] = item.status;
+});
+
+console.log('User availability map:', userAvailability);
+
+initialAllAvailability.forEach(item => {
+    const normalizedTime = normalizeTime(item.start_time);
+    const key = `${item.date}_${normalizedTime}:00`;
+    if (!allAvailability[key]) {
+        allAvailability[key] = {available: 0, maybe: 0, unavailable: 0};
+    }
+    allAvailability[key][item.status]++;
+});
+
+console.log('All availability map:', allAvailability);
+
+// Mode selector
+document.getElementById('mode-selector').addEventListener('change', function() {
+    currentMode = this.value;
+});
+
+// Initialize grid with user's existing availability
+function initializeGrid() {
+    console.log('=== INITIALIZING GRID ===');
+    console.log('Available keys in userAvailability:', Object.keys(userAvailability));
+    
+    let cellCount = 0;
+    let foundCount = 0;
+    
+    // Check first few cells to see what keys they're looking for
+    const sampleCells = Array.from(document.querySelectorAll('.grid-cell')).slice(0, 3);
+    console.log('Sample cell data attributes:');
+    sampleCells.forEach(cell => {
+        console.log(`  date: "${cell.dataset.date}", startTime: "${cell.dataset.startTime}"`);
+    });
+    
+    document.querySelectorAll('.grid-cell').forEach(cell => {
+        cellCount++;
+        const date = cell.dataset.date;
+        const startTime = cell.dataset.startTime;
+        const key = `${date}_${startTime}:00`;
+        
+        if (cellCount <= 3) {
+            console.log(`Looking for key: "${key}"`);
+        }
+        
+        // Set user's status
+        if (userAvailability[key]) {
+            console.log(`✓ Found availability for ${key}: ${userAvailability[key]}`);
+            cell.dataset.userStatus = userAvailability[key];
+            foundCount++;
+        }
+        
+        // Apply heatmap
+        updateCellHeatmap(cell, key);
+    });
+    
+    console.log(`Initialized ${cellCount} cells, found ${foundCount} with availability`);
+}
+
+// Update cell heatmap based on all users' availability
+function updateCellHeatmap(cell, key) {
+    const counts = allAvailability[key] || {available: 0, maybe: 0, unavailable: 0};
+    const userStatus = cell.dataset.userStatus;
+    
+    // Remove all status classes
+    cell.className = 'grid-cell';
+    
+    // Add user's personal status class first (this takes priority visually)
+    if (userStatus === 'available') {
+        cell.classList.add('user-available');
+    } else if (userStatus === 'maybe') {
+        cell.classList.add('user-maybe');
+    } else if (userStatus === 'unavailable') {
+        cell.classList.add('user-unavailable');
+    }
+    
+    // Apply heatmap intensity based on priority:
+    // 1. If anyone is Available, show green with intensity
+    // 2. Else if anyone is Maybe, show yellow/orange
+    // 3. Else if only Unavailable, show grey
+    if (counts.available > 0) {
+        cell.classList.add('heatmap-available');
+        if (counts.available === 1) cell.classList.add('intensity-1');
+        else if (counts.available === 2) cell.classList.add('intensity-2');
+        else if (counts.available >= 3) cell.classList.add('intensity-3');
+    } else if (counts.maybe > 0) {
+        // Only show maybe color if no one is available
+        cell.classList.add('heatmap-maybe');
+    } else if (counts.unavailable > 0) {
+        // Only show unavailable if no available or maybe
+        cell.classList.add('heatmap-unavailable');
+    }
+    // If no one has marked anything, cell stays default
+    
+    // Add tooltip
+    cell.title = `Available: ${counts.available}, Maybe: ${counts.maybe}, Unavailable: ${counts.unavailable}`;
+}
+
+// Handle cell click
+function handleCellClick(cell) {
+    const date = cell.dataset.date;
+    const startTime = cell.dataset.startTime;
+    const endTime = cell.dataset.endTime;
+    
+    // Update cell
+    cell.dataset.userStatus = currentMode;
+    
+    // Update local data
+    const key = `${date}_${startTime}:00`;
+    const oldStatus = userAvailability[key] || 'unavailable';
+    userAvailability[key] = currentMode;
+    
+    // Update allAvailability counts
+    if (!allAvailability[key]) {
+        allAvailability[key] = {available: 0, maybe: 0, unavailable: 0};
+    }
+    if (oldStatus !== 'unavailable') {
+        allAvailability[key][oldStatus]--;
+    }
+    if (currentMode !== 'unavailable') {
+        allAvailability[key][currentMode]++;
+    }
+    
+    // Update heatmap
+    updateCellHeatmap(cell, key);
+    
+    // Send to server
+    updateAvailability(date, startTime, endTime, currentMode);
+}
+
+// Click and drag support
+document.getElementById('availability-grid').addEventListener('mousedown', function(e) {
+    if (e.target.classList.contains('grid-cell')) {
+        isDragging = true;
+        dragStartCell = e.target;
+        handleCellClick(e.target);
+        e.preventDefault();
+    }
+});
+
+document.getElementById('availability-grid').addEventListener('mouseover', function(e) {
+    if (isDragging && e.target.classList.contains('grid-cell')) {
+        handleCellClick(e.target);
+    }
+});
+
+document.addEventListener('mouseup', function() {
+    isDragging = false;
+    dragStartCell = null;
+});
+
+// Single click support
+document.getElementById('availability-grid').addEventListener('click', function(e) {
+    if (e.target.classList.contains('grid-cell') && !isDragging) {
+        handleCellClick(e.target);
+    }
+});
+
+// Send availability update to server
+async function updateAvailability(date, startTime, endTime, status) {
+    try {
+        const response = await fetch('/api/set_availability', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                event_id: EVENT_ID,
+                date: date,
+                start_time: startTime,
+                end_time: endTime,
+                status: status
+            })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            // Refresh best time
+            refreshBestTime();
+        }
+    } catch (error) {
+        console.error('Error updating availability:', error);
+    }
+}
+
+// Refresh best time display
+async function refreshBestTime() {
+    try {
+        const response = await fetch(`/api/get_best_time/${EVENT_ID}`);
+        const data = await response.json();
+        
+        if (data.success && data.best_time) {
+            const bt = data.best_time;
+            
+            // Parse date w/o timezone conversion
+            let dateParts;
+            if (bt.date.includes('-')) {
+                // Format: "2025-12-11"
+                dateParts = bt.date.split('-');
+            } else {
+                // Handle other formats
+                const tempDate = new Date(bt.date);
+                dateParts = [tempDate.getFullYear(), String(tempDate.getMonth() + 1).padStart(2, '0'), String(tempDate.getDate()).padStart(2, '0')];
+            }
+            
+            // Create date in local timezone
+            const year = parseInt(dateParts[0]);
+            const month = parseInt(dateParts[1]) - 1;
+            const day = parseInt(dateParts[2]);
+            const date = new Date(year, month, day);
+            
+            const startTime = bt.start_time.substring(0, 5);
+            const endTime = bt.end_time.substring(0, 5);
+            
+            document.getElementById('best-time-display').innerHTML = `
+                <div class="best-time-card">
+                    <p class="best-time-date">${date.toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})}</p>
+                    <p class="best-time-slot">${formatTime(startTime)} - ${formatTime(endTime)}</p>
+                    <p class="best-time-count">${bt.available_count} participant(s) available</p>
+                </div>
+            `;
+        } else {
+            // No availability yet
+            document.getElementById('best-time-display').innerHTML = `
+                <p class="no-availability">No availability submitted yet</p>
+            `;
+        }
+    } catch (error) {
+        console.error('Error refreshing best time:', error);
+    }
+}
+
+function formatTime(time) {
+    const [hours, minutes] = time.split(':');
+    const h = parseInt(hours);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const displayHour = h % 12 || 12;
+    return `${displayHour}:${minutes} ${ampm}`;
+}
+
+// Real-time updates
+const socket = io('/events');
+
+socket.on('connect', function() {
+    console.log('Connected to WebSocket');
+    socket.emit('join_event', {event_id: EVENT_ID});
+});
+
+socket.on('availability_update', function(data) {
+    console.log('Received availability update:', data);
+    
+    if (data.event_id === EVENT_ID && data.user !== USER_EMAIL) {
+        // Normalize the key format
+        const normalizedTime = normalizeTime(data.start_time);
+        const key = `${data.date}_${normalizedTime}:00`;
+        
+        console.log(`Updating availability for key: ${key}, status: ${data.status}`);
+        
+        // Initialize if doesn't exist
+        if (!allAvailability[key]) {
+            allAvailability[key] = {available: 0, maybe: 0, unavailable: 0};
+        }
+        
+        // Increment the count for the new status
+        allAvailability[key][data.status]++;
+        
+        console.log(`New counts for ${key}:`, allAvailability[key]);
+        
+        // Find and update affected cell(s)
+        const cells = document.querySelectorAll(`.grid-cell[data-date="${data.date}"][data-start-time="${normalizedTime}"]`);
+        console.log(`Found ${cells.length} cells to update`);
+        
+        cells.forEach(cell => {
+            updateCellHeatmap(cell, key);
+        });
+        
+        // Refresh best time
+        refreshBestTime();
+    }
+});
+
+socket.on('disconnect', function() {
+    console.log('Disconnected from WebSocket');
+});
+
+// Initialize grid on page load
+initializeGrid();
+</script>
+{% endblock %}

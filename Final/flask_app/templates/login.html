@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Login / Signup - When2Meet{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h1>Welcome to When2Meet</h1>
+        
+        <div class="auth-tabs">
+            <button id="login-tab-btn" class="tab-btn active">Login</button>
+            <button id="signup-tab-btn" class="tab-btn">Sign Up</button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="login-form" class="auth-form active">
+            <h2>Login</h2>
+            <form id="login-form-element">
+                <div class="form-group">
+                    <label for="login-email">Email</label>
+                    <input type="email" id="login-email" title="Enter your email address" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" title="Enter your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Login</button>
+                <div id="login-message" class="message"></div>
+            </form>
+        </div>
+
+        <!-- Signup Form -->
+        <div id="signup-form" class="auth-form">
+            <h2>Create Account</h2>
+            <form id="signup-form-element">
+                <div class="form-group">
+                    <label for="signup-email">Email</label>
+                    <input type="email" id="signup-email" title="Enter a valid email address" required>
+                </div>
+                <div class="form-group">
+                    <label for="signup-password">Password</label>
+                    <input type="password" id="signup-password" title="Enter a password (minimum 6 characters)" required>
+                </div>
+                <div class="form-group">
+                    <label for="signup-confirm">Confirm Password</label>
+                    <input type="password" id="signup-confirm" title="Re-enter your password to confirm" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Sign Up</button>
+                <div id="signup-message" class="message"></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Email regex pattern for validation
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Initialize event listeners when DOM is ready
+document.addEventListener('DOMContentLoaded', function() {
+    // Tab button event listeners
+    document.getElementById('login-tab-btn').addEventListener('click', function() {
+        showTab('login');
+    });
+    
+    document.getElementById('signup-tab-btn').addEventListener('click', function() {
+        showTab('signup');
+    });
+    
+    // Form submission event listeners
+    document.getElementById('login-form-element').addEventListener('submit', handleLogin);
+    document.getElementById('signup-form-element').addEventListener('submit', handleSignup);
+});
+
+function showTab(tab) {
+    // Hide all forms
+    document.getElementById('login-form').classList.remove('active');
+    document.getElementById('signup-form').classList.remove('active');
+    
+    // Remove active class from all tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    
+    // Show selected form
+    if (tab === 'login') {
+        document.getElementById('login-form').classList.add('active');
+        document.getElementById('login-tab-btn').classList.add('active');
+    } else {
+        document.getElementById('signup-form').classList.add('active');
+        document.getElementById('signup-tab-btn').classList.add('active');
+    }
+    
+    // Clear messages
+    document.getElementById('login-message').textContent = '';
+    document.getElementById('signup-message').textContent = '';
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    
+    const email = document.getElementById('login-email').value;
+    const password = document.getElementById('login-password').value;
+    const messageEl = document.getElementById('login-message');
+    
+    // Validate email format using regex
+    if (!EMAIL_REGEX.test(email)) {
+        messageEl.textContent = 'Please enter a valid email address.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    try {
+        const response = await fetch('/processlogin', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({email, password})
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            window.location.href = '/dashboard';
+        } else {
+            messageEl.textContent = data.message || 'Login failed. Please check your credentials.';
+            messageEl.className = 'message error';
+        }
+    } catch (error) {
+        messageEl.textContent = 'An error occurred. Please try again.';
+        messageEl.className = 'message error';
+    }
+}
+
+async function handleSignup(event) {
+    event.preventDefault();
+    
+    const email = document.getElementById('signup-email').value;
+    const password = document.getElementById('signup-password').value;
+    const confirm = document.getElementById('signup-confirm').value;
+    const messageEl = document.getElementById('signup-message');
+    
+    // Validate email format using regex
+    if (!EMAIL_REGEX.test(email)) {
+        messageEl.textContent = 'Please enter a valid email address.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    // Validate password length
+    if (password.length < 6) {
+        messageEl.textContent = 'Password must be at least 6 characters long.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    if (password !== confirm) {
+        messageEl.textContent = 'Passwords do not match.';
+        messageEl.className = 'message error';
+        return;
+    }
+    
+    try {
+        const response = await fetch('/processsignup', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({email, password, confirm_password: confirm})
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            window.location.href = '/dashboard';
+        } else {
+            messageEl.textContent = data.message || 'Signup failed. Please try again.';
+            messageEl.className = 'message error';
+        }
+    } catch (error) {
+        messageEl.textContent = 'An error occurred. Please try again.';
+        messageEl.className = 'message error';
+    }
+}
+</script>
+{% endblock %}

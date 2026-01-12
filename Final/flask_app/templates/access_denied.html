@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Access Denied - When2Meet{% endblock %}
+
+{% block content %}
+<div class="error-container">
+    <h1>Access Denied</h1>
+    <p>You do not have permission to view this event.</p>
+    <p>Only invited participants can access this event page.</p>
+    <a href="/dashboard" class="btn btn-primary">Return to Dashboard</a>
+</div>
+{% endblock %}
