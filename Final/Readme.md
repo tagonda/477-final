@@ -1,4 +1,4 @@
-# [Web Application Development](https://gitlab.msu.edu/cse477-fall-2025/course-materials/): Final Exam
+# Web Application Development: Final Exam
 
 ## Purpose
 
@@ -11,23 +11,6 @@ The purpose of this Final Exam is to assess your understanding of the essential 
 3. Session management 
 
 4. Asynchronous communication 
-
-   
-
-## Exam Format and Expectations
-
-The exam is an asynchronous take-home that is worth 30% of the final course grade. Please note that: like any class, you are given more time to complete homework assignments than the exam; and, like any class, the purpose of the exam is to assess (i) your independent problem-solving abilities and (ii) your understanding of the course material. 
-
-It is against the spirit of our exam (like any exam) for us to offer students with implementation support, hints, or extensions. To be perfectly clear: 
-
-* The teaching team will **only** answer questions that seek to clarify an exam requirement. 
-
-- The teaching team **will not** help debug code, problem solve, or assist with deployment. 
-- The teaching team **will not** provide extensions on the Final Exam. 
-
-Your exam application should be stand-alone – that is, it should not be a tab within the application you have been developing in Homeworks 1-3. However, you are welcome to reuse any parts of your prior implementation (including your DockerFiles) to help complete the exam.
-
-Critically, the exam will be graded strictly according to the rubric provided at the end of this document. Just like the homework assignments, you will only be evaluated on the criteria explicitly defined in the rubric. To be clear: any features or implementation details that are not mentioned in the rubric will not affect your grade, unless they interfere with the evaluation of a required element; for example, if your font color matches your background color and renders text unreadable, that would inhibit assessment and may result in lost credit. It is also important to note that all rubric requirements must function as expected without requiring undocumented or unusual prerequisites.
 
 
 
@@ -190,63 +173,3 @@ Each Event Page must contain a clearly labeled section titled “Best Time to Me
 **Technology Requirements**: This behavior must be implemented using a real-time communication mechanism, such as WebSockets. Solutions based on periodic polling (e.g. setInterval or AJAX with fixed delays) will not be accepted for this requirement.
 
 **Scope of Synchronization**: Only users currently viewing the Event Page should receive real-time updates. Users logged into other Events or idle elsewhere in the application must not receive unrelated synchronization messages.
-
-
-
-## Submitting your assignment
-
-Be sure to perform all development in the `Final-Exam` directory of your <u>Personal Course Repository</u>
-
-**Submit Exam Code:** Submit your assignment by navigating to the main directory of your <u>Personal Course Repository</u> and Pushing your repo to Gitlab
-
-**Deploy your web application to Google Cloud**: Deploy your Dockerized App to Google Cloud. As we did in the homeworks, please retain the <u>Service URL</u>.
-
-
-
-### Submit Final Exam Service URL (This is required):
-
-[Submit the Service URL for your live web application in this Google Form](https://docs.google.com/forms/d/e/1FAIpQLSeBMgngdsGM4Rn_9eNvlGsW59S2z_Durez3BPvC6hBPTpT1hA/viewform?usp=publish-editor).
-
-
-
-## Rubric
-
-The exam is graded on a 100 point scale plus 30 bonus; If you achieve more than 100, the extra points will be counted into final grade point (with the weight of the final exam).
-All individual requirements recieve an "all or nothing" grade. The following guide will be used when grading your submission:
-
-
-
-**Specific Requirements:**
-
-**1:** <u>10 points</u> – All "Signup System" requirements were met.
-
-**2.1:** <u>10 points</u> – All Interface "Sign-in Properties" requirements were met.
-
-**2.2:** <u>15 points</u> – All Interface "Event Page Properties" requirements were met.
-
-**2.3:** <u>15 points</u> – All Interface "Availability Grid Interactions" basic requirements were met. 
-         Or <u>25 points</u> – All Interface "Availability Grid Interactions" requirements were met AND Implement ``click and drag`` interaction.
-
-**2.4:** <u>15 points</u> – All Interface "Heatmap Visualization" requirements were met.
-
-**2.5:** <u>15 points</u> – All Interface "Best Time Calculation" requirements were met.
-
-**2.6:** <u>10 points</u> – All Interface basic "Synchronization" requirements were met.
-         Or <u>30 points </u> – All Interface basic "Synchronization" requirements were met AND Implement the ``live synchronization``.
-
-
-**General Requirements:**
-
-<u>5 points</u> - Does the code adhere to Frontend best practices covered throughout the semester?
-
-<u>5 points</u> - Does the code adhere to Backend best practices covered throughout the semester?
-
-
-
-**Please note that you will receive a 0 on the assignment if any of the following conditions are met:**
-
-* Your containerized application does not compile
-* Your application is non-functional
-* Your submission was late
-* Your work was plagiarized, borrowed, or copied
-  * If this condition is met, you will also fail the course.
